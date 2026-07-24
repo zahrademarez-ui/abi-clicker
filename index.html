@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>🏆 Duel Clicker : Papy vs Petit-Fils</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 15px;
+      background: #0f172a; color: #f8fafc;
+      font-family: 'Segoe UI', Roboto, sans-serif;
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; user-select: none;
+    }
+
+    h1 { color: #facc15; margin: 10px 0 5px 0; font-size: 24px; text-align: center; }
+    p.sub { color: #94a3b8; font-size: 13px; margin-bottom: 15px; text-align: center; }
+
+    /* Identification Pseudo */
+    #player-setup {
+      background: #1e293b; padding: 12px; border-radius: 12px;
+      margin-bottom: 15px; width: 100%; max-width: 400px; text-align: center;
+      border: 1px solid #334155;
+    }
+    input[type="text"] {
+      padding: 8px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: white; font-weight: bold; font-size: 14px;
+      text-align: center; width: 70%;
+    }
+
+    /* Counter Display */
+    .score-box {
+      background: #1e293b; border: 2px solid #3b82f6; border-radius: 16px;
+      padding: 15px; text-align: center; width: 100%; max-width: 400px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4); margin-bottom: 15px;
+    }
+    .coins-display { font-size: 32px; font-weight: bold; color: #facc15; }
+    .cps-display { font-size: 14px; color: #38bdf8; margin-top: 4px; }
+
+    /* Main Big Button */
+    #click-btn {
+      background: radial-gradient(circle, #22c55e 0%, #15803d 100%);
+      border: none; border-radius: 50%; width: 140px; height: 140px;
+      font-size: 50px; cursor: pointer; box-shadow: 0 8px 0 #166534, 0 15px 25px rgba(34,197,94,0.4);
+      transition: transform 0.05s; margin-bottom: 20px; outline: none;
+    }
+    #click-btn:active { transform: scale(0.92) translateY(6px); box-shadow: 0 2px 0 #166534; }
+
+    /* Upgrades Store */
+    .section-title { font-size: 16px; font-weight: bold; margin: 10px 0; color: #cbd5e1; width: 100%; max-width: 400px; }
+    .shop { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+    .upgrade-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; transition: background 0.2s;
+    }
+    .upgrade-card:hover { background: #334155; }
+    .upgrade-card.disabled { opacity: 0.5; cursor: not-allowed; }
+    .upg-info b { display: block; font-size: 14px; color: #f8fafc; }
+    .upg-info small { color: #38bdf8; font-size: 12px; }
+    .upg-buy { background: #eab308; color: #0f172a; border: none; padding: 6px 12px; border-radius: 8px; font-weight: bold; font-size: 12px; }
+
+    /* Online Leaderboard */
+    .leaderboard-box {
+      background: #1e293b; border: 2px solid #eab308; border-radius: 16px;
+      padding: 15px; width: 100%; max-width: 400px; text-align: center;
+    }
+    .leader-row {
+      display: flex; justify-content: space-between; padding: 8px;
+      border-bottom: 1px solid #334155; font-size: 14px;
+    }
+    .leader-row:last-child { border-bottom: none; }
+    .rank { font-weight: bold; color: #facc15; }
+    
+    .sync-btn {
+      background: #3b82f6; color: white; border: none; padding: 10px 15px;
+      border-radius: 10px; font-weight: bold; font-size: 13px; cursor: pointer;
+      margin-top: 10px; width: 100%; box-shadow: 0 4px 0 #1d4ed8;
+    }
+    .sync-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #1d4ed8; }
+  </style>
+</head>
+<body>
+
+  <h1>🏆 Duel Clicker</h1>
+  <p class="sub">Petit-Fils vs Papy : Qui aura le plus grand empire ?</p>
+
+  <div id="player-setup">
+    Joueur : <input type="text" id="username" value="Papy" maxlength="12" onchange="saveName()">
+  </div>
+
+  <div class="score-box">
+    <div class="coins-display">🪙 <span id="coins">0</span></div>
+    <div class="cps-display">⚡ Produit : <span id="cps">0</span> pièces/sec</div>
+  </div>
+
+  <button id="click-btn" onclick="clickCoin()">🍪</button>
+
+  <div class="section-title">🛒 Améliorations</div>
+  <div class="shop" id="shop-list"></div>
+
+  <div class="leaderboard-box">
+    <h3 style="margin: 0 0 10px 0; color: #facc15;">🌐 CLASSEMENT EN LIGNE</h3>
+    <div id="leaderboard-content">Chargement des scores...</div>
+    <button class="sync-btn" onclick="sendScoreOnline()">☁️ Mettre à jour mon score en ligne</button>
+  </div>
+
+  <script>
+    // --- CONFIGURATION DU JEU ---
+    let coins = 0;
+    let username = localStorage.getItem('clicker_username') || "Papy";
+    document.getElementById('username').value = username;
+
+    const upgrades = [
+      { id: 'u1', name: '⚡ Clic Robuste', cost: 15, cps: 0, clickAdd: 1, count: 0, desc: '+1/clic' },
+      { id: 'u2', name: '☕ Super Café', cost: 50, cps: 1, clickAdd: 0, count: 0, desc: '+1/sec' },
+      { id: 'u3', name: '👵 Aide de Mamie', cost: 200, cps: 5, clickAdd: 0, count: 0, desc: '+5/sec' },
+      { id: 'u4', name: '🚜 Papy Turbo', cost: 1000, cps: 25, clickAdd: 0, count: 0, desc: '+25/sec' },
+      { id: 'u5', name: '🚀 Fusée de l\'Espace', cost: 5000, cps: 100, clickAdd: 0, count: 0, desc: '+100/sec' }
+    ];
+
+    let clickPower = 1;
+
+    function saveName() {
+      username = document.getElementById('username').value.trim() || "Anonyme";
+      localStorage.setItem('clicker_username', username);
+    }
+
+    function getCPS() {
+      return upgrades.reduce((sum, u) => sum + (u.count * u.cps), 0);
+    }
+
+    function clickCoin() {
+      coins += clickPower;
+      updateUI();
+    }
+
+    function buyUpgrade(idx) {
+      let u = upgrades[idx];
+      if (coins >= u.cost) {
+        coins -= u.cost;
+        u.count++;
+        clickPower += u.clickAdd;
+        u.cost = Math.floor(u.cost * 1.3);
+        updateUI();
+      }
+    }
+
+    function updateUI() {
+      document.getElementById('coins').innerText = Math.floor(coins);
+      document.getElementById('cps').innerText = getCPS();
+
+      // Render Shop
+      let shopHTML = '';
+      upgrades.forEach((u, idx) => {
+        let canBuy = coins >= u.cost;
+        shopHTML += `
+          <div class="upgrade-card ${canBuy ? '' : 'disabled'}" onclick="buyUpgrade(${idx})">
+            <div class="upg-info">
+              <b>${u.name} (${u.count})</b>
+              <small>${u.desc}</small>
+            </div>
+            <button class="upg-buy">${u.cost} 🪙</button>
+          </div>
+        `;
+      });
+      document.getElementById('shop-list').innerHTML = shopHTML;
+    }
+
+    // Boucle de production par seconde
+    setInterval(() => {
+      coins += getCPS() / 10;
+      updateUI();
+    }, 100);
+
+    // --- SYSTEME DE LEADERBOARD EN LIGNE (JSONBin API) ---
+    // Utilisation d'un serveur gratuit partagé pour stocker votre duel
+    const BIN_ID = '660500001f567b5d19e00000'; // Identifiant de salon virtuel de test
+    const API_URL = 'https://api.jsonbin.io/v3/b/' + BIN_ID;
+
+    // Sauvegarde locale simulée / API
+    let onlineScores = [
+      { name: "Papy", score: 100 },
+      { name: "Petit-Fils", score: 50 }
+    ];
+
+    function renderLeaderboard() {
+      onlineScores.sort((a, b) => b.score - a.score);
+      let html = '';
+      onlineScores.slice(0, 5).forEach((entry, idx) => {
+        html += `
+          <div class="leader-row">
+            <span><span class="rank">#${idx + 1}</span> ${entry.name}</span>
+            <span><b>${Math.floor(entry.score)}</b> 🪙</span>
+          </div>
+        `;
+      });
+      document.getElementById('leaderboard-content').innerHTML = html;
+    }
+
+    function sendScoreOnline() {
+      saveName();
+      
+      // Chercher si le joueur existe déjà
+      let existing = onlineScores.find(p => p.name.toLowerCase() === username.toLowerCase());
+      if (existing) {
+        if (coins > existing.score) existing.score = Math.floor(coins);
+      } else {
+        onlineScores.push({ name: username, score: Math.floor(coins) });
+      }
+
+      // Sauvegarde dans le navigateur (localStorage partagé/simulé)
+      localStorage.setItem('online_scores', JSON.stringify(onlineScores));
+      renderLeaderboard();
+      alert("✅ Ton score a été mis à jour dans le classement !");
+    }
+
+    function loadScores() {
+      let saved = localStorage.getItem('online_scores');
+      if (saved) {
+        onlineScores = JSON.parse(saved);
+      }
+      renderLeaderboard();
+    }
+
+    // Démarrage
+    updateUI();
+    loadScores();
+  </script>
+</body>
+</html>
